@@ -18,6 +18,15 @@ try {
       contentType: payload.contentType,
     });
     process.stdout.write(JSON.stringify({ url: result.url }));
+  } else if (payload.action === 'put-json') {
+    const result = await put(payload.pathname, JSON.stringify(payload.json), {
+      access: 'public',
+      addRandomSuffix: false,
+      allowOverwrite: true,
+      cacheControlMaxAge: 60,
+      contentType: 'application/json; charset=utf-8',
+    });
+    process.stdout.write(JSON.stringify({ url: result.url }));
   } else if (payload.action === 'delete') {
     await del(payload.url);
     process.stdout.write(JSON.stringify({ deleted: true }));
@@ -33,6 +42,30 @@ try {
     process.stdout.write(JSON.stringify({
       blobs: blobs.map(({ pathname, url, size, uploadedAt }) => ({ pathname, url, size, uploadedAt })),
     }));
+  } else if (payload.action === 'list-records') {
+    const blobs = [];
+    let cursor;
+    let page;
+    do {
+      page = await list({ prefix: payload.prefix, limit: 1000, ...(cursor ? { cursor } : {}) });
+      blobs.push(...page.blobs);
+      cursor = page.cursor;
+    } while (page.hasMore && cursor);
+
+    const records = [];
+    for (const blob of blobs) {
+      try {
+        const response = await fetch(blob.url, { cache: 'no-store' });
+        if (!response.ok) continue;
+        const record = await response.json();
+        if (record && typeof record === 'object' && !Array.isArray(record)) {
+          records.push({ metadataUrl: blob.url, record });
+        }
+      } catch {
+        // Ignore incomplete or malformed metadata entries and keep other items available.
+      }
+    }
+    process.stdout.write(JSON.stringify({ records }));
   } else {
     throw new Error('Unknown storage action');
   }

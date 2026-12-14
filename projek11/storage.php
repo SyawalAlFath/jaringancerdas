@@ -6,6 +6,11 @@ function uses_vercel_blob(): bool
     return strtolower((string) (getenv('APP_STORAGE') ?: 'local')) === 'vercel_blob';
 }
 
+function new_storage_record_id(): string
+{
+    return (string) (((int) floor(microtime(true) * 1000000) * 1000) + random_int(0, 999));
+}
+
 /** @return array<string, mixed> */
 function call_blob_helper(array $payload): array
 {
@@ -81,6 +86,131 @@ function store_media_to_storage(
     }
 
     return 'uploads/' . $storedName;
+}
+
+/**
+ * Read gallery records from Blob sidecars online, or a local JSON file in XAMPP.
+ * Each record is kept separately online so updating one item does not rewrite a
+ * shared index and risk losing another simultaneous upload.
+ *
+ * @return list<array<string, mixed>>
+ */
+function load_storage_records(string $blobPrefix, string $localDirectory): array
+{
+    if (uses_vercel_blob()) {
+        $result = call_blob_helper([
+            'action' => 'list-records',
+            'prefix' => trim($blobPrefix, '/') . '-meta/records/',
+        ]);
+        $records = [];
+        foreach (($result['records'] ?? []) as $entry) {
+            if (!is_array($entry) || !is_array($entry['record'] ?? null)) {
+                continue;
+            }
+            $record = $entry['record'];
+            $record['_metadata_url'] = is_string($entry['metadataUrl'] ?? null) ? $entry['metadataUrl'] : '';
+            $records[] = $record;
+        }
+    } else {
+        $manifest = $localDirectory . DIRECTORY_SEPARATOR . '.records.json';
+        if (!is_file($manifest)) {
+            return [];
+        }
+        $decoded = json_decode((string) file_get_contents($manifest), true);
+        $records = is_array($decoded) ? array_values(array_filter($decoded, 'is_array')) : [];
+    }
+
+    $latestById = [];
+    foreach ($records as $record) {
+        $id = (string) ($record['id'] ?? '');
+        if ($id === '') {
+            continue;
+        }
+        $current = $latestById[$id] ?? null;
+        $recordRevision = (int) ($record['revision'] ?? 0);
+        $currentRevision = (int) ($current['revision'] ?? -1);
+        $recordTimestamp = (string) ($record['updated_at'] ?? $record['uploaded_at'] ?? $record['upload_date'] ?? '');
+        $currentTimestamp = is_array($current)
+            ? (string) ($current['updated_at'] ?? $current['uploaded_at'] ?? $current['upload_date'] ?? '')
+            : '';
+        if (!is_array($current) || $recordRevision > $currentRevision || ($recordRevision === $currentRevision && strcmp($recordTimestamp, $currentTimestamp) > 0)) {
+            $latestById[$id] = $record;
+        }
+    }
+    $records = array_values(array_filter($latestById, static fn (array $record): bool => empty($record['deleted'])));
+
+    usort($records, static fn (array $a, array $b): int => strcmp(
+        (string) ($b['uploaded_at'] ?? $b['upload_date'] ?? ''),
+        (string) ($a['uploaded_at'] ?? $a['upload_date'] ?? '')
+    ));
+    return $records;
+}
+
+/** @param array<string, mixed> $record */
+function save_storage_record(array $record, string $blobPrefix, string $localDirectory): void
+{
+    $id = (string) ($record['id'] ?? '');
+    if (!preg_match('/^[0-9]{1,20}$/', $id)) {
+        throw new RuntimeException('ID berkas tidak valid.');
+    }
+
+    if (uses_vercel_blob()) {
+        $previousMetadataUrl = (string) ($record['_metadata_url'] ?? '');
+        $revision = max(1, (int) ($record['revision'] ?? 1));
+        unset($record['_metadata_url']);
+        $result = call_blob_helper([
+            'action' => 'put-json',
+            'pathname' => trim($blobPrefix, '/') . '-meta/records/' . $id . '-v' . $revision . '.json',
+            'json' => $record,
+        ]);
+        $newMetadataUrl = (string) ($result['url'] ?? '');
+        if ($previousMetadataUrl !== '' && $previousMetadataUrl !== $newMetadataUrl) {
+            try {
+                call_blob_helper(['action' => 'delete', 'url' => $previousMetadataUrl]);
+            } catch (Throwable $exception) {
+                error_log('Old Blob metadata cleanup failed: ' . $exception->getMessage());
+            }
+        }
+        return;
+    }
+
+    if (!is_dir($localDirectory) && !mkdir($localDirectory, 0775, true) && !is_dir($localDirectory)) {
+        throw new RuntimeException('Folder uploads tidak dapat dibuat.');
+    }
+    $records = load_storage_records($blobPrefix, $localDirectory);
+    $records = array_values(array_filter($records, static fn (array $item): bool => (string) ($item['id'] ?? '') !== $id));
+    unset($record['_metadata_url']);
+    $records[] = $record;
+    $encoded = json_encode($records, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+    if (file_put_contents($localDirectory . DIRECTORY_SEPARATOR . '.records.json', $encoded, LOCK_EX) === false) {
+        throw new RuntimeException('Informasi berkas tidak dapat disimpan.');
+    }
+}
+
+/** @param array<string, mixed> $record */
+function delete_storage_record(array $record, string $blobPrefix, string $localDirectory): void
+{
+    if (uses_vercel_blob()) {
+        $mediaUrl = (string) ($record['file_path'] ?? $record['file_name'] ?? '');
+        $tombstone = [
+            'id' => (string) ($record['id'] ?? ''),
+            'revision' => (int) ($record['revision'] ?? 1) + 1,
+            'deleted' => true,
+            '_metadata_url' => (string) ($record['_metadata_url'] ?? ''),
+        ];
+        save_storage_record($tombstone, $blobPrefix, $localDirectory);
+        delete_stored_media($mediaUrl, $localDirectory);
+        return;
+    }
+
+    delete_stored_media((string) ($record['file_path'] ?? $record['file_name'] ?? ''), $localDirectory);
+    $id = (string) ($record['id'] ?? '');
+    $records = load_storage_records($blobPrefix, $localDirectory);
+    $records = array_values(array_filter($records, static fn (array $item): bool => (string) ($item['id'] ?? '') !== $id));
+    $encoded = json_encode($records, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+    if (file_put_contents($localDirectory . DIRECTORY_SEPARATOR . '.records.json', $encoded, LOCK_EX) === false) {
+        throw new RuntimeException('Informasi berkas tidak dapat diperbarui.');
+    }
 }
 
 function delete_stored_media(?string $storedPath, string $localDirectory): void

@@ -6,7 +6,7 @@ CREATE TABLE IF NOT EXISTS multimedia (
     title VARCHAR(120) NOT NULL,
     description TEXT NULL,
     original_name VARCHAR(255) NOT NULL,
-    file_path VARCHAR(500) NOT NULL,
+    file_path VARCHAR(255) NOT NULL,
     file_type ENUM('image', 'video', 'audio') NOT NULL,
     uploaded_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (id)
