@@ -1,0 +1,1504 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Teka-Teki Silang 25×25 — Lavender Edition</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        /* =========================================================
+           1. DESIGN TOKENS — ARCHIVAL PAPER & CARBON INK
+           ========================================================= */
+        :root {
+            --bg-paper: #f9f7f2;
+            --bg-surface: #f2efe7;
+            --bg-card: #ffffff;
+            --ink-primary: #141413;
+            --ink-secondary: #5c5a54;
+            --ink-muted: #8a877f;
+            --border-hairline: #dcd8ce;
+            --border-strong: #141413;
+
+            /* Grid Colors */
+            --cell-fill: #ffffff;
+            --cell-block: #1c1b19;
+            --cell-line: #c9c4b8;
+            --cell-word-hl: #e6effa;
+            --cell-active: #f7c948;
+            --cell-active-ink: #141413;
+            --cell-error: #d9383a;
+            --cell-error-bg: #fdecec;
+            --cell-ok: #1b7a46;
+
+            /* Accents & Controls */
+            --accent-editorial: #1f4e8c;
+            --key-bg: #ffffff;
+            --key-shadow: #cfc9bc;
+            --key-active: #ece8de;
+
+            /* Grid Cell Size */
+            --s: 28px;
+
+            /* Typography */
+            --font-serif: 'Newsreader', Georgia, serif;
+            --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+        }
+
+        :root[data-theme="dark"] {
+            --bg-paper: #161614;
+            --bg-surface: #1f1e1b;
+            --bg-card: #262521;
+            --ink-primary: #f2efe9;
+            --ink-secondary: #a8a49c;
+            --ink-muted: #75726b;
+            --border-hairline: #34322d;
+            --border-strong: #e6e2d8;
+
+            --cell-fill: #24231f;
+            --cell-block: #0d0d0c;
+            --cell-line: #44423b;
+            --cell-word-hl: #263547;
+            --cell-active: #d9a520;
+            --cell-active-ink: #141413;
+            --cell-error: #ff6b6e;
+            --cell-error-bg: #3d2021;
+            --cell-ok: #4cc382;
+
+            --accent-editorial: #6ba1e6;
+            --key-bg: #2c2b26;
+            --key-shadow: #121210;
+            --key-active: #3a3832;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html {
+            scroll-padding-top: env(safe-area-inset-top, 0px);
+        }
+
+        body {
+            background-color: var(--bg-paper);
+            color: var(--ink-primary);
+            font-family: var(--font-sans);
+            line-height: 1.45;
+            padding: max(12px, env(safe-area-inset-top, 12px)) 16px max(24px, env(safe-area-inset-bottom, 24px));
+            transition: background-color 0.2s ease, color 0.2s ease;
+        }
+
+        .page-shell {
+            max-width: 1260px;
+            margin: 0 auto;
+        }
+
+        /* =========================================================
+           2. EDITORIAL MASTHEAD & LIVE METRICS
+           ========================================================= */
+        .masthead {
+            border-bottom: 2px solid var(--border-strong);
+            padding-bottom: 12px;
+            margin-bottom: 16px;
+        }
+
+        .masthead-top {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: baseline;
+            gap: 8px;
+            border-bottom: 1px solid var(--border-hairline);
+            padding-bottom: 8px;
+            margin-bottom: 10px;
+        }
+
+        .edition-badge {
+            font-size: 0.72rem;
+            font-weight: 700;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            color: var(--ink-secondary);
+        }
+
+        .masthead-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .title-row {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: flex-end;
+            gap: 12px;
+        }
+
+        h1 {
+            font-family: var(--font-serif);
+            font-size: clamp(1.65rem, 3vw, 2.25rem);
+            font-weight: 700;
+            letter-spacing: -0.02em;
+            line-height: 1.1;
+        }
+
+        .status-strip {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            font-size: 0.85rem;
+            color: var(--ink-secondary);
+        }
+
+        #st {
+            font-weight: 600;
+            color: var(--ink-primary);
+        }
+
+        .timer-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: var(--bg-surface);
+            border: 1px solid var(--border-hairline);
+            border-radius: 999px;
+            padding: 3px 10px;
+            font-variant-numeric: tabular-nums;
+            font-weight: 600;
+            font-size: 0.82rem;
+            color: var(--ink-primary);
+            cursor: pointer;
+        }
+
+        .timer-pill:hover {
+            border-color: var(--ink-secondary);
+        }
+
+        /* Progress Bar */
+        .progress-track {
+            width: 100%;
+            height: 4px;
+            background: var(--border-hairline);
+            border-radius: 999px;
+            overflow: hidden;
+            margin-top: 10px;
+        }
+
+        .progress-fill {
+            height: 100%;
+            width: 0%;
+            background: var(--cell-ok);
+            transition: width 0.25s ease;
+        }
+
+        /* =========================================================
+           3. BUTTONS & CONTROLS
+           ========================================================= */
+        button {
+            font-family: var(--font-sans);
+            font-size: 0.82rem;
+            font-weight: 600;
+            color: var(--ink-primary);
+            background: var(--bg-card);
+            border: 1px solid var(--border-hairline);
+            border-radius: 6px;
+            padding: 7px 12px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            transition: background-color 0.15s, border-color 0.15s, transform 0.08s;
+        }
+
+        button:hover {
+            background: var(--bg-surface);
+            border-color: var(--ink-secondary);
+        }
+
+        button:active {
+            transform: translateY(1px);
+        }
+
+        button.primary {
+            background: var(--ink-primary);
+            color: var(--bg-paper);
+            border-color: var(--ink-primary);
+        }
+
+        button.primary:hover {
+            opacity: 0.9;
+        }
+
+        button.active-toggle {
+            background: var(--accent-editorial);
+            color: #ffffff;
+            border-color: var(--accent-editorial);
+        }
+
+        .icon-btn {
+            padding: 6px 9px;
+            min-width: 32px;
+        }
+
+        /* =========================================================
+           4. SPLIT-PANE WORKSPACE LAYOUT
+           ========================================================= */
+        .workspace {
+            display: grid;
+            grid-template-columns: minmax(0, 1.35fr) minmax(300px, 0.9fr);
+            gap: 20px;
+            align-items: start;
+        }
+
+        @media (max-width: 960px) {
+            .workspace {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .board-column {
+            position: sticky;
+            top: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        @media (max-width: 960px) {
+            .board-column {
+                position: static;
+            }
+        }
+
+        /* Active Clue Banner */
+        .clue-banner {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            background: var(--bg-surface);
+            border: 1px solid var(--border-hairline);
+            border-left: 4px solid var(--accent-editorial);
+            border-radius: 8px;
+            padding: 8px 10px;
+            min-height: 54px;
+        }
+
+        .clue-nav-group {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            flex-shrink: 0;
+        }
+
+        #cur {
+            flex: 1;
+            font-family: var(--font-serif);
+            font-size: 1.05rem;
+            font-weight: 600;
+            color: var(--ink-primary);
+            line-height: 1.3;
+            padding: 0 4px;
+        }
+
+        .dir-pill {
+            font-size: 0.72rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            padding: 4px 8px;
+            border-radius: 5px;
+            background: var(--bg-card);
+            border: 1px solid var(--border-hairline);
+            flex-shrink: 0;
+        }
+
+        /* Grid Viewport & Zoom Toolbar */
+        .grid-frame {
+            background: var(--bg-card);
+            border: 1.5px solid var(--border-strong);
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.04);
+        }
+
+        .grid-subbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 6px 10px;
+            background: var(--bg-surface);
+            border-bottom: 1px solid var(--border-hairline);
+            font-size: 0.76rem;
+            color: var(--ink-secondary);
+        }
+
+        .zoom-controls {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .zoom-controls span {
+            font-variant-numeric: tabular-nums;
+            min-width: 38px;
+            text-align: center;
+            font-weight: 600;
+        }
+
+        #gw {
+            overflow: auto;
+            max-width: 100%;
+            max-height: 68vh;
+            background: var(--cell-block);
+            scroll-behavior: smooth;
+        }
+
+        #g {
+            display: grid;
+            width: max-content;
+            margin: 0 auto;
+            background: var(--cell-block);
+        }
+
+        /* Crossword Cells */
+        .c {
+            width: var(--s);
+            height: var(--s);
+            position: relative;
+            box-sizing: border-box;
+            background: var(--cell-block);
+        }
+
+        .f {
+            background: var(--cell-fill);
+            border-right: 1px solid var(--cell-line);
+            border-bottom: 1px solid var(--cell-line);
+            cursor: pointer;
+            transition: background-color 0.08s ease;
+        }
+
+        .f i {
+            position: absolute;
+            top: 1px;
+            left: 2px;
+            font-size: calc(var(--s) * 0.3);
+            line-height: 1;
+            font-style: normal;
+            font-weight: 600;
+            color: var(--ink-secondary);
+            pointer-events: none;
+        }
+
+        .f b {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding-top: calc(var(--s) * 0.12);
+            font-size: calc(var(--s) * 0.56);
+            font-weight: 700;
+            color: var(--ink-primary);
+            pointer-events: none;
+        }
+
+        .f.h {
+            background: var(--cell-word-hl);
+        }
+
+        .f.s {
+            background: var(--cell-active);
+        }
+
+        .f.s b, .f.s i {
+            color: var(--cell-active-ink);
+        }
+
+        .f.x {
+            background: var(--cell-error-bg);
+        }
+
+        .f.x b {
+            color: var(--cell-error);
+        }
+
+        /* Action Bar under Grid */
+        #bar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+
+        /* =========================================================
+           5. CLUES PANEL (RIGHT COLUMN)
+           ========================================================= */
+        .clues-panel {
+            background: var(--bg-card);
+            border: 1px solid var(--border-hairline);
+            border-radius: 8px;
+            padding: 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .clue-section h2 {
+            font-family: var(--font-serif);
+            font-size: 1.15rem;
+            font-weight: 700;
+            padding-bottom: 6px;
+            margin-bottom: 8px;
+            border-bottom: 1.5px solid var(--border-strong);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .clue-section h2 span {
+            font-family: var(--font-sans);
+            font-size: 0.72rem;
+            font-weight: 600;
+            color: var(--ink-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+        }
+
+        ol {
+            margin: 0;
+            padding: 0;
+            list-style: none;
+            font-size: 0.86rem;
+            max-height: 34vh;
+            overflow-y: auto;
+            padding-right: 4px;
+        }
+
+        /* Minimalist Scrollbar */
+        ol::-webkit-scrollbar, #gw::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ol::-webkit-scrollbar-track, #gw::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ol::-webkit-scrollbar-thumb, #gw::-webkit-scrollbar-thumb {
+            background: var(--border-hairline);
+            border-radius: 999px;
+        }
+
+        li {
+            padding: 6px 8px;
+            border-radius: 6px;
+            cursor: pointer;
+            line-height: 1.35;
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            gap: 8px;
+            border-left: 3px solid transparent;
+            transition: background-color 0.1s;
+        }
+
+        li:hover {
+            background: var(--bg-surface);
+        }
+
+        li .clue-text {
+            flex: 1;
+        }
+
+        li b {
+            display: inline-block;
+            min-width: 1.9em;
+            font-variant-numeric: tabular-nums;
+            color: var(--ink-primary);
+        }
+
+        li .len-pill {
+            font-size: 0.7rem;
+            font-weight: 600;
+            color: var(--ink-muted);
+            background: var(--bg-surface);
+            padding: 1px 6px;
+            border-radius: 4px;
+            flex-shrink: 0;
+        }
+
+        li.on {
+            background: var(--cell-word-hl);
+            border-left-color: var(--accent-editorial);
+            font-weight: 600;
+        }
+
+        li.d .clue-text {
+            color: var(--ink-muted);
+            text-decoration: line-through;
+        }
+
+        li.d .len-pill {
+            background: rgba(27, 122, 70, 0.12);
+            color: var(--cell-ok);
+        }
+
+        /* =========================================================
+           6. TACTILE ON-SCREEN QWERTY KEYBOARD
+           ========================================================= */
+        .kbd-drawer {
+            margin-top: 4px;
+            background: var(--bg-surface);
+            border: 1px solid var(--border-hairline);
+            border-radius: 8px;
+            padding: 8px 6px;
+            user-select: none;
+        }
+
+        .kbd-drawer.collapsed .kbd-rows {
+            display: none;
+        }
+
+        .kbd-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 4px 6px;
+            font-size: 0.74rem;
+            font-weight: 600;
+            color: var(--ink-secondary);
+        }
+
+        .kbd-drawer.collapsed .kbd-header {
+            padding-bottom: 0;
+        }
+
+        .kbd-rows {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .kbd-row {
+            display: flex;
+            justify-content: center;
+            gap: 4px;
+        }
+
+        .vkey {
+            flex: 1;
+            max-width: 42px;
+            height: 38px;
+            padding: 0;
+            font-size: 0.88rem;
+            font-weight: 700;
+            background: var(--key-bg);
+            color: var(--ink-primary);
+            border: 1px solid var(--border-hairline);
+            border-radius: 5px;
+            box-shadow: 0 2px 0 var(--key-shadow);
+        }
+
+        .vkey:active {
+            background: var(--key-active);
+            transform: translateY(2px);
+            box-shadow: none;
+        }
+
+        .vkey.wide {
+            max-width: 68px;
+            font-size: 0.75rem;
+            background: var(--bg-card);
+        }
+
+        /* Hidden Physical Input Bridge */
+        #k {
+            position: fixed;
+            left: -9999px;
+            top: 0;
+            width: 1px;
+            height: 1px;
+            opacity: 0;
+            border: 0;
+            padding: 0;
+        }
+
+        /* =========================================================
+           7. VICTORY MODAL OVERLAY
+           ========================================================= */
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(20, 20, 19, 0.55);
+            backdrop-filter: blur(3px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+            z-index: 50;
+        }
+
+        .modal-backdrop.hidden {
+            display: none;
+        }
+
+        .victory-card {
+            background: var(--bg-card);
+            border: 2px solid var(--border-strong);
+            border-radius: 12px;
+            max-width: 400px;
+            width: 100%;
+            padding: 24px;
+            text-align: center;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.2);
+        }
+
+        .victory-card .kicker {
+            font-size: 0.72rem;
+            font-weight: 700;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            color: var(--cell-ok);
+            margin-bottom: 6px;
+        }
+
+        .victory-card h2 {
+            font-family: var(--font-serif);
+            font-size: 1.75rem;
+            margin-bottom: 8px;
+        }
+
+        .victory-card p {
+            color: var(--ink-secondary);
+            font-size: 0.9rem;
+            margin-bottom: 18px;
+        }
+
+        .victory-stats {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            background: var(--bg-surface);
+            border: 1px solid var(--border-hairline);
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 18px;
+        }
+
+        .stat-box span {
+            display: block;
+            font-size: 0.72rem;
+            text-transform: uppercase;
+            color: var(--ink-muted);
+        }
+
+        .stat-box strong {
+            font-size: 1.25rem;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .victory-actions {
+            display: flex;
+            gap: 8px;
+            justify-content: center;
+        }
+    
+        /* ===== REDESIGN: MODERN LAVENDER ===== */
+        :root {
+            --bg-paper: #f5f2ff;
+            --bg-surface: #eee9ff;
+            --bg-card: #ffffff;
+            --ink-primary: #292344;
+            --ink-secondary: #716b8d;
+            --ink-muted: #a19bb7;
+            --border-hairline: #e5def8;
+            --border-strong: #c9b9f4;
+            --cell-fill: #ffffff;
+            --cell-block: #dcd4f4;
+            --cell-line: #e4def2;
+            --cell-word-hl: #e9e1ff;
+            --cell-active: #a98bf5;
+            --cell-active-ink: #ffffff;
+            --cell-error: #d84b72;
+            --cell-error-bg: #fff0f4;
+            --cell-ok: #35a77a;
+            --accent-editorial: #8060d8;
+            --key-bg: #ffffff;
+            --key-shadow: #d8ccef;
+            --key-active: #e9e1ff;
+            --s: 28px;
+            --font-serif: 'Plus Jakarta Sans', sans-serif;
+            --font-sans: 'Plus Jakarta Sans', sans-serif;
+        }
+        :root[data-theme="dark"] {
+            --bg-paper:#171326; --bg-surface:#211b35; --bg-card:#28213e;
+            --ink-primary:#f4efff; --ink-secondary:#c1b7dc; --ink-muted:#8d82aa;
+            --border-hairline:#3b3156; --border-strong:#7865a8;
+            --cell-fill:#302746; --cell-block:#171326; --cell-line:#4a3d67;
+            --cell-word-hl:#40335f; --cell-active:#b39af8; --cell-active-ink:#211936;
+            --cell-error:#ff829f; --cell-error-bg:#482638; --cell-ok:#62d5a4;
+            --accent-editorial:#ad94ff; --key-bg:#342b4b; --key-shadow:#151020; --key-active:#493b66;
+        }
+        body { background: radial-gradient(circle at 10% 0%, #e9e0ff 0, transparent 34%), var(--bg-paper); padding: 24px; }
+        .page-shell { max-width: 1380px; }
+        .masthead { background: linear-gradient(120deg,#8060d8,#a88cf0); color:#fff; border:0; border-radius:22px; padding:22px 26px 18px; margin-bottom:22px; box-shadow:0 14px 35px rgba(100,73,170,.18); }
+        .masthead-top { border-color:rgba(255,255,255,.25); }
+        .edition-badge,.status-strip,#st { color:#f8f5ff; }
+        .masthead h1 { color:#fff; font-family:var(--font-sans); font-size:clamp(1.7rem,3vw,2.5rem); letter-spacing:-.04em; }
+        .timer-pill { background:rgba(255,255,255,.17); color:#fff; border-color:rgba(255,255,255,.35); }
+        .progress-track { background:rgba(255,255,255,.25); height:7px; }
+        .progress-fill { background:#bff4d8; border-radius:99px; }
+        button { border-radius:11px; padding:9px 14px; border-color:var(--border-hairline); box-shadow:0 2px 5px rgba(57,39,100,.04); }
+        button.primary { background:#8060d8; color:white; border-color:#8060d8; }
+        button.primary:hover { background:#6f50c5; }
+        button.active-toggle { background:#8060d8; }
+        .workspace { grid-template-columns:minmax(0,1.45fr) minmax(300px,.85fr); gap:22px; }
+        .board-column { gap:14px; }
+        .clue-banner,.grid-frame,.clues-panel,.kbd-drawer { border:1px solid var(--border-hairline); border-radius:18px; box-shadow:0 8px 24px rgba(63,45,110,.06); }
+        .clue-banner { background:var(--bg-card); border-left:5px solid var(--accent-editorial); padding:12px 14px; }
+        #cur { font-family:var(--font-sans); font-weight:700; }
+        .dir-pill { background:var(--bg-surface); color:var(--accent-editorial); border:0; }
+        .grid-frame { overflow:hidden; }
+        .grid-subbar { padding:10px 14px; }
+        #gw { background:var(--cell-block); max-height:72vh; }
+        #g { padding:5px; gap:1px; }
+        .c { border-radius:3px; }
+        .f { border:1px solid var(--cell-line); border-radius:4px; }
+        .f.h { background:var(--cell-word-hl); }
+        .f.s { background:var(--cell-active); box-shadow:inset 0 0 0 2px rgba(255,255,255,.45); }
+        #bar { gap:8px; }
+        .clues-panel { padding:18px; gap:20px; }
+        .clue-section h2 { font-family:var(--font-sans); color:var(--ink-primary); border-bottom:2px solid var(--border-hairline); }
+        ol { max-height:38vh; }
+        li { padding:9px 10px; border-radius:9px; }
+        li.on { background:var(--cell-word-hl); border-left-color:var(--accent-editorial); }
+        li .len-pill { border-radius:20px; padding:3px 8px; }
+        .kbd-drawer { background:var(--bg-card); padding:12px; }
+        .vkey { border-radius:9px; height:42px; box-shadow:0 3px 0 var(--key-shadow); }
+        .vkey.wide { background:var(--bg-surface); }
+        .victory-card { border:0; border-radius:22px; box-shadow:0 24px 70px rgba(25,15,55,.25); }
+        .victory-card .kicker { color:var(--accent-editorial); }
+        @media (max-width:960px) { body{padding:14px;} .masthead{padding:18px;} .workspace{grid-template-columns:1fr;} .clues-panel{order:2;} }
+        @media (max-width:520px) { body{padding:10px;} .masthead{border-radius:16px;padding:15px;} .status-strip{flex-wrap:wrap;} #bar button{flex:1 1 calc(50% - 8px);} .clues-panel{padding:13px;} }
+
+    </style>
+</head>
+<body>
+    <div class="page-shell">
+        <!-- Editorial Masthead -->
+        <header class="masthead">
+            <div class="masthead-top">
+                <span class="edition-badge" id="editionDate">EDISI HARIAN • 25×25</span>
+                <div class="masthead-actions">
+                    <button id="themeBtn" type="button" title="Ganti Tema Kertas / Gelap">Mode Gelap</button>
+                </div>
+            </div>
+            <div class="title-row">
+                <h1>Teka-Teki Silang</h1>
+                <div class="status-strip">
+                    <span id="st">Memuat teka-teki...</span>
+                    <button id="timerBtn" class="timer-pill" type="button" title="Klik untuk Jeda/Lanjut Waktu">
+                        <span id="timerIcon">❚❚</span>
+                        <span id="timerVal">00:00</span>
+                    </button>
+                </div>
+            </div>
+            <div class="progress-track" aria-hidden="true">
+                <div class="progress-fill" id="progressFill"></div>
+            </div>
+        </header>
+
+        <!-- Main Split Workspace -->
+        <main class="workspace">
+            <!-- Left Column: Sticky Board & Controls -->
+            <section class="board-column">
+                <!-- Active Clue Navigation Banner -->
+                <div class="clue-banner">
+                    <div class="clue-nav-group">
+                        <button id="prevClueBtn" class="icon-btn" type="button" title="Soal Sebelumnya">◀</button>
+                        <button id="nextClueBtn" class="icon-btn" type="button" title="Soal Berikutnya">▶</button>
+                    </div>
+                    <div id="cur">Ketuk kotak untuk mulai.</div>
+                    <button id="dirToggleBtn" class="dir-pill" type="button" title="Ubah Arah (Tab / Spasi)">Mendatar</button>
+                </div>
+
+                <!-- Grid Container -->
+                <div class="grid-frame">
+                    <div class="grid-subbar">
+                        <span>Navigasi: Panah • Tab/Spasi: Ubah Arah</span>
+                        <div class="zoom-controls">
+                            <span>Ukuran:</span>
+                            <button id="zoomOutBtn" class="icon-btn" type="button" title="Perkecil Kotak">−</button>
+                            <span id="zoomLabel">28px</span>
+                            <button id="zoomInBtn" class="icon-btn" type="button" title="Perbesar Kotak">+</button>
+                        </div>
+                    </div>
+                    <div id="gw"><div id="g"></div></div>
+                </div>
+
+                <!-- Game Action Bar -->
+                <div id="bar">
+                    <button id="nb" class="primary" type="button">Game Baru</button>
+                    <button id="cb" type="button">Periksa Kesalahan</button>
+                    <button id="hb" type="button">Bantu 1 Huruf</button>
+                    <button id="rb" type="button">Tampilkan Jawaban</button>
+                </div>
+
+                <!-- Tactile On-Screen QWERTY Keyboard -->
+                <div class="kbd-drawer" id="kbdDrawer">
+                    <div class="kbd-header">
+                        <span>Papan Ketik Layar</span>
+                        <button id="toggleKbdBtn" type="button" style="padding: 2px 8px; font-size: 0.72rem;">Sembunyikan</button>
+                    </div>
+                    <div class="kbd-rows" id="kbdRows"></div>
+                </div>
+            </section>
+
+            <!-- Right Column: Clue Lists -->
+            <aside class="clues-panel">
+                <div class="clue-section">
+                    <h2>Mendatar <span id="acCount">0 soal</span></h2>
+                    <ol id="ac"></ol>
+                </div>
+                <div class="clue-section">
+                    <h2>Menurun <span id="dnCount">0 soal</span></h2>
+                    <ol id="dn"></ol>
+                </div>
+            </aside>
+        </main>
+    </div>
+
+    <!-- Victory Modal -->
+    <div id="victoryModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="victoryTitle">
+        <div class="victory-card">
+            <div class="kicker">EDISI SELESAI</div>
+            <h2 id="victoryTitle">Teka-Teki Tuntas!</h2>
+            <p>Seluruh kotak pada teka-teki silang edisi ini telah terisi dengan benar.</p>
+            <div class="victory-stats">
+                <div class="stat-box">
+                    <span>Waktu Selesai</span>
+                    <strong id="vicTime">00:00</strong>
+                </div>
+                <div class="stat-box">
+                    <span>Total Kata</span>
+                    <strong id="vicWords">0</strong>
+                </div>
+            </div>
+            <div class="victory-actions">
+                <button id="closeVicBtn" type="button">Lihat Papan</button>
+                <button id="newVicBtn" class="primary" type="button">Game Baru</button>
+            </div>
+        </div>
+    </div>
+
+    <input id="k" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Input huruf teka-teki silang">
+
+    <script>
+        const B = `BUKU|Lembaran kertas berjilid untuk dibaca
+KUCING|Hewan peliharaan yang mengeong
+GARUDA|Lambang negara Indonesia
+MERAH|Warna bagian atas bendera
+PUTIH|Warna bagian bawah bendera
+JAKARTA|Kota tempat Monas berdiri
+MONAS|Tugu kebanggaan ibu kota
+BATIK|Kain bermotif warisan budaya
+INDONESIA|Negara kepulauan terbesar di dunia
+PANCASILA|Dasar negara Republik Indonesia
+KOMPUTER|Alat elektronik pengolah data
+INTERNET|Jaringan komunikasi global
+PROGRAM|Kumpulan instruksi untuk komputer
+KEYBOARD|Papan tombol ketik
+MONITOR|Layar tampilan komputer
+MOUSE|Perangkat penunjuk kursor
+KAMERA|Alat perekam gambar
+TELEPON|Alat komunikasi suara jarak jauh
+RADIO|Alat penerima siaran audio
+TELEVISI|Media penyiaran audio visual
+SEKOLAH|Tempat menuntut ilmu
+GURU|Pendidik di sekolah
+MURID|Peserta didik di kelas
+KELAS|Ruang belajar siswa
+PENSIL|Alat tulis berinti karbon
+PENGGARIS|Alat pengukur panjang
+KERTAS|Media tipis untuk menulis
+SEPATU|Alas kaki pelindung kaki
+CELANA|Pakaian penutup tubuh bagian bawah
+KEMEJA|Pakaian berlengan dan berkerah
+JAKET|Baju hangat pelindung dingin
+TOPI|Penutup kepala dari terik
+RUMAH|Tempat tinggal keluarga
+KAMAR|Ruangan tertutup dalam rumah
+DAPUR|Tempat memasak makanan
+PIRING|Wadah ceper tempat makanan
+SENDOK|Alat makan berbentuk cekung
+GARPU|Alat makan bergigi tajam
+GELAS|Wadah minum dari kaca
+MINUMAN|Cairan pelepas dahaga
+MAKANAN|Asupan pengisi energi tubuh
+NASI|Beras yang telah dimasak
+ROTI|Makanan olahan tepung gandum
+IKAN|Hewan air bernapas dengan insang
+AYAM|Unggas penghasil telur dan daging
+SAPI|Hewan ternak penghasil susu
+KAMBING|Hewan mamalia pemakan rumput
+BURUNG|Hewan bersayap yang dapat terbang
+POHON|Tumbuhan berkayu tegak
+DAUN|Bagian tumbuhan berwarna hijau
+BUNGA|Bagian tanaman yang indah dan mekar
+MATAHARI|Pusat tata surya kita
+BULAN|Satelit alami bumi
+BINTANG|Benda langit pemancar cahaya sendiri
+LANGIT|Ruang luas di atas bumi
+AWAN|Kumpulan uap air di angkasa
+HUJAN|Titik air yang jatuh dari awan
+ANGIN|Udara yang bergerak
+SUNGAI|Aliran air alami menuju laut
+DANAU|Genangan air luas dikelilingi daratan
+LAUT|Kumpulan air asin yang luas
+GUNUNG|Bagian bumi yang menjulang tinggi
+LEMBAH|Dataran rendah di antara bukit
+HUTAN|Kawasan pohon lebat tempat satwa
+SAWAH|Tanah berair tempat menanam padi
+KERETA|Kendaraan darat di atas rel
+MOBIL|Kendaraan roda empat bermesin
+MOTOR|Kendaraan bermotor roda dua
+SEPEDA|Kendaraan kayuh roda dua
+PESAWAT|Kendaraan transportasi udara
+KAPAL|Kendaraan pengangkut di atas air
+JALAN|Lintasan lalu lintas darat
+PASAR|Tempat bertemunya penjual dan pembeli
+TOKO|Tempat menjual aneka barang
+UANG|Alat tukar pembayaran yang sah
+BANK|Lembaga keuangan penyimpanan dana
+DOKTER|Ahli medis penyembuh penyakit
+PERAWAT|Tenaga medis pembantu dokter
+PASIEN|Orang yang sedang dirawat medis
+OBAT|Bahan penyembuh sakit
+RUMAHSAKIT|Gedung layanan kesehatan masyarakat
+APOTEK|Tempat menjual obat resep dokter
+POLISI|Aparat penjaga keamanan publik
+TENTARA|Prajurit pertahanan kedaulatan negara
+HAKIM|Pejabat pemutus perkara di pengadilan
+JAKSA|Penuntut umum dalam persidangan
+PILOT|Pengemudi pesawat terbang
+MASINIS|Pengemudi lokomotif kereta api
+NAKHODA|Pemimpin kapal laut
+SOPIR|Pengemudi mobil angkutan
+PETANI|Pekerja pengolah lahan sawah
+NELAYAN|Pencari ikan di lautan
+KOKI|Ahli memasak di restoran
+PELUKIS|Seniman pembuat karya kanvas
+PENYANYI|Seniman pengolah vokal nada
+MUSIK|Kombinasi nada dan ritme merdu
+GITAR|Alat musik dawai petik
+PIANO|Alat musik tuts tutupan senar
+DRUM|Alat musik tabuh penentu tempo
+BIOLA|Alat musik gesek bertali empat
+SERULING|Alat musik tiup dari bambu
+GAMELAN|Ansambel musik tradisional Jawa
+ANGKLUNG|Alat musik bambu goyang khas Sunda
+TARI|Gerakan tubuh berirama estetis
+WAYANG|Seni pertunjukan boneka bayangan
+CANDI|Bangunan bersejarah peninggalan purba
+BOROBUDUR|Candi Buddha termegah di Magelang
+PRAMBANAN|Candi Hindu terindah di Yogyakarta
+SABANG|Titik barat ujung nusantara
+MERAUKE|Kota di ujung paling timur negeri
+KENCANA|Emas murni perhiasan mulia
+PERMATA|Batu mulia berkilau indah
+BERLIAN|Mineral terkeras permata mahal
+MUTIARA|Butiran indah dari tiram mutiara
+PELANGI|Lengkungan warna indah usai hujan
+PURNAMA|Fase bulan bulat sempurna
+SENJA|Waktu peralihan sore menuju malam
+FAJAR|Cahaya pagi menjelang terbit surya
+EMBUN|Tetes air di dedaunan pagi
+SALJU|Kristal es dingin dari langit
+GURUN|Hamparan pasir luas dan kering
+PULAU|Daratan yang dikelilingi perairan
+SELAT|Laut sempit di antara dua pulau
+TELUK|Lautan yang menjorok ke daratan
+TANJUNG|Daratan menjorok ke lautan luas
+SAMUDRA|Lautan teramat luas di planet bumi
+BENUA|Daratan teramat luas di permukaan bumi
+HADIAH|Pemberian untuk pemenang
+PERMEN|Makanan manis berukuran kecil
+COKLAT|Makanan manis dari kakao
+KAKAO|Biji bahan coklat
+JAM|Penunjuk waktu
+WAKTU|Detik, menit, dan jam
+TAHUN|Dua belas bulan
+PETA|Gambar denah wilayah
+KOMPAS|Penunjuk arah utara
+UTARA|Arah atas pada peta
+SELATAN|Arah berlawanan dengan utara
+TIMUR|Arah matahari terbit
+BARAT|Arah matahari terbenam`.split("\n").map(l => l.split("|"));
+
+        const N = 25;
+        const $ = id => document.getElementById(id);
+
+        let W, L, U, E, Nb, act, dir = 0, cur = { r: 0, c: 0 }, chk = false;
+        let cellSize = 28;
+        let elapsedSeconds = 0;
+        let timerInterval = null;
+        let isTimerPaused = false;
+        let hasShownVictory = false;
+
+        // Format Today's Editorial Masthead Date
+        (function initMastheadDate() {
+            try {
+                const now = new Date();
+                const formatted = now.toLocaleDateString('id-ID', {
+                    weekday: 'long',
+                    day: 'numeric',
+                    month: 'long',
+                    year: 'numeric'
+                }).toUpperCase();
+                $("editionDate").textContent = `${formatted} • EDISI 25×25`;
+            } catch (e) {
+                $("editionDate").textContent = "EDISI HARIAN • 25×25";
+            }
+        })();
+
+        // Theme Management
+        const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        let currentTheme = prefersDark ? 'dark' : 'light';
+        function applyTheme(theme) {
+            currentTheme = theme;
+            document.documentElement.setAttribute('data-theme', theme);
+            $("themeBtn").textContent = theme === 'dark' ? 'Mode Kertas' : 'Mode Gelap';
+        }
+        applyTheme(currentTheme);
+        $("themeBtn").onclick = () => applyTheme(currentTheme === 'dark' ? 'light' : 'dark');
+
+        // Timer Management
+        function formatTime(sec) {
+            const m = Math.floor(sec / 60).toString().padStart(2, '0');
+            const s = (sec % 60).toString().padStart(2, '0');
+            return `${m}:${s}`;
+        }
+
+        function startTimer(reset = false) {
+            if (reset) {
+                elapsedSeconds = 0;
+                isTimerPaused = false;
+                $("timerVal").textContent = "00:00";
+                $("timerIcon").textContent = "❚❚";
+            }
+            if (timerInterval) clearInterval(timerInterval);
+            timerInterval = setInterval(() => {
+                if (!isTimerPaused && !hasShownVictory) {
+                    elapsedSeconds++;
+                    $("timerVal").textContent = formatTime(elapsedSeconds);
+                }
+            }, 1000);
+        }
+
+        $("timerBtn").onclick = () => {
+            if (hasShownVictory) return;
+            isTimerPaused = !isTimerPaused;
+            $("timerIcon").textContent = isTimerPaused ? "▶" : "❚❚";
+        };
+
+        // Zoom Management
+        function updateCellSize(newSize) {
+            cellSize = Math.max(22, Math.min(38, newSize));
+            document.documentElement.style.setProperty('--s', `${cellSize}px`);
+            $("zoomLabel").textContent = `${cellSize}px`;
+        }
+        $("zoomOutBtn").onclick = () => updateCellSize(cellSize - 2);
+        $("zoomInBtn").onclick = () => updateCellSize(cellSize + 2);
+
+        // Adaptive Default Cell Size on Mobile
+        if (window.innerWidth < 640) {
+            updateCellSize(24);
+        }
+
+        // Procedural 25x25 Crossword Generator (100% Preserved Algorithm)
+        const sh = a => {
+            for (let i = a.length - 1; i > 0; i--) {
+                const j = Math.random() * (i + 1) | 0;
+                [a[i], a[j]] = [a[j], a[i]];
+            }
+            return a;
+        };
+
+        function can(g, w, r, c, d) {
+            const dr = d, dc = 1 - d, n = w.length, er = r + dr * n, ec = c + dc * n;
+            if (r < 0 || c < 0 || er > N || ec > N) return 0;
+            const e = (a, b) => a >= 0 && b >= 0 && a < N && b < N && !g[a][b];
+            if (!e(r - dr, c - dc) || !e(er, ec)) return 0;
+            let x = 0;
+            for (let i = 0; i < n; i++) {
+                const a = r + dr * i, b = c + dc * i, k = g[a][b];
+                if (k) {
+                    if (k.ch !== w[i] || (d ? k.v : k.h)) return 0;
+                    x++;
+                } else if (!e(a + dc, b + dr) || !e(a - dc, b - dr)) return 0;
+            }
+            return x;
+        }
+
+        function put(g, w, r, c, d) {
+            for (let i = 0; i < w.length; i++) {
+                const a = r + d * i, b = c + (1 - d) * i;
+                const k = g[a][b] || (g[a][b] = { ch: w[i] });
+                if (d) k.v = 1; else k.h = 1;
+            }
+        }
+
+        function gen() {
+            let best = null;
+            for (let t = 0; t < 25; t++) {
+                const g = Array.from({ length: N }, () => Array(N).fill(null)), ws = [];
+                const pool = sh(B.slice()), f = pool.find(p => p[0].length >= 7);
+                const r0 = 12, c0 = (N - f[0].length) >> 1;
+                put(g, f[0], r0, c0, 0);
+                ws.push({ w: f[0], cl: f[1], r: r0, c: c0, d: 0 });
+                const used = new Set([f[0]]);
+                for (let p = 0; p < 3; p++) {
+                    for (const [w, cl] of pool) {
+                        if (used.has(w)) continue;
+                        const cs = [];
+                        for (let r = 0; r < N; r++) {
+                            for (let c = 0; c < N; c++) {
+                                const k = g[r][c];
+                                if (!k) continue;
+                                for (let i = 0; i < w.length; i++) {
+                                    if (w[i] === k.ch) {
+                                        if (k.h && !k.v) {
+                                            const rr = r - i;
+                                            if (can(g, w, rr, c, 1) > 0) cs.push([rr, c, 1]);
+                                        }
+                                        if (k.v && !k.h) {
+                                            const cc = c - i;
+                                            if (can(g, w, r, cc, 0) > 0) cs.push([r, cc, 0]);
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        if (cs.length) {
+                            const [r, c, d] = cs[Math.random() * cs.length | 0];
+                            put(g, w, r, c, d);
+                            ws.push({ w, cl, r, c, d });
+                            used.add(w);
+                        }
+                    }
+                }
+                if (!best || ws.length > best.length) best = ws;
+            }
+            return best;
+        }
+
+        function build() {
+            W = gen();
+            W.sort((a, b) => a.r - b.r || a.c - b.c);
+            L = Array.from({ length: N }, () => Array(N).fill(''));
+            U = L.map(r => r.slice());
+            Nb = L.map(r => r.slice());
+
+            let n = 0;
+            for (const w of W) {
+                w.cells = [...w.w].map((ch, i) => {
+                    const r = w.r + w.d * i, c = w.c + (1 - w.d) * i;
+                    L[r][c] = ch;
+                    return [r, c];
+                });
+                if (!Nb[w.r][w.c]) Nb[w.r][w.c] = ++n;
+                w.n = Nb[w.r][w.c];
+            }
+
+            const g = $("g");
+            g.innerHTML = "";
+            g.style.gridTemplateColumns = `repeat(${N},var(--s))`;
+            E = [];
+            for (let r = 0; r < N; r++) {
+                E.push([]);
+                for (let c = 0; c < N; c++) {
+                    const d = document.createElement("div");
+                    d.className = "c";
+                    if (L[r][c]) {
+                        d.className += " f";
+                        d.innerHTML = `<i>${Nb[r][c] || ''}</i><b></b>`;
+                        d.onclick = () => sel(r, c, 1);
+                    }
+                    g.appendChild(d);
+                    E[r].push(d);
+                }
+            }
+
+            // Build Clue Lists and assign w.li BEFORE calling sel() / draw()
+            const acWords = W.filter(x => x.d === 0);
+            const dnWords = W.filter(x => x.d === 1);
+            $("acCount").textContent = `${acWords.length} soal`;
+            $("dnCount").textContent = `${dnWords.length} soal`;
+
+            for (const [id, list] of [["ac", acWords], ["dn", dnWords]]) {
+                const ol = $(id);
+                ol.innerHTML = "";
+                for (const w of list) {
+                    const li = document.createElement("li");
+                    li.innerHTML = `<span class="clue-text"><b>${w.n}.</b>${w.cl}</span><span class="len-pill">${w.w.length}</span>`;
+                    w.li = li;
+                    li.onclick = () => {
+                        dir = w.d;
+                        sel(w.r, w.c, 0, false, true);
+                    };
+                    ol.appendChild(li);
+                }
+            }
+
+            act = W[0];
+            chk = false;
+            hasShownVictory = false;
+            $("cb").classList.remove("active-toggle");
+            $("victoryModal").classList.add("hidden");
+            startTimer(true);
+            sel(W[0].r, W[0].c, 0, true, false);
+            draw();
+        }
+
+        function scrollCellIntoView(r, c) {
+            const gw = $("gw");
+            const cell = E[r]?.[c];
+            if (!gw || !cell) return;
+            const pad = cellSize * 2;
+            const left = cell.offsetLeft;
+            const top = cell.offsetTop;
+            if (left < gw.scrollLeft + pad) {
+                gw.scrollLeft = Math.max(0, left - pad);
+            } else if (left + cellSize > gw.scrollLeft + gw.clientWidth - pad) {
+                gw.scrollLeft = left + cellSize - gw.clientWidth + pad;
+            }
+            if (top < gw.scrollTop + pad) {
+                gw.scrollTop = Math.max(0, top - pad);
+            } else if (top + cellSize > gw.scrollTop + gw.clientHeight - pad) {
+                gw.scrollTop = top + cellSize - gw.clientHeight + pad;
+            }
+        }
+
+        function sel(r, c, tg, nofocus, shouldScrollBoard = false) {
+            const ws = W.filter(w => w.cells.some(x => x[0] === r && x[1] === c));
+            if (!ws.length) return;
+            if (tg && cur.r === r && cur.c === c && ws.length > 1) dir = 1 - dir;
+            act = ws.find(w => w.d === dir) || ws[0];
+            dir = act.d;
+            cur = { r, c };
+            draw();
+
+            if (act.li) {
+                act.li.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+            }
+            if (shouldScrollBoard) {
+                scrollCellIntoView(r, c);
+            }
+            if (!nofocus && window.innerWidth > 768) {
+                $("k").focus({ preventScroll: true });
+            }
+        }
+
+        function stepClue(delta) {
+            const ordered = [...W.filter(x => x.d === 0), ...W.filter(x => x.d === 1)];
+            const idx = ordered.indexOf(act);
+            const next = ordered[(idx + delta + ordered.length) % ordered.length];
+            if (next) {
+                dir = next.d;
+                sel(next.r, next.c, 0, false, true);
+            }
+        }
+
+        function draw() {
+            let ok = 0, tot = 0;
+            const hl = new Set(act.cells.map(x => x[0] * N + x[1]));
+            for (let r = 0; r < N; r++) {
+                for (let c = 0; c < N; c++) {
+                    if (!L[r][c]) continue;
+                    tot++;
+                    const e = E[r][c];
+                    if (U[r][c] === L[r][c]) ok++;
+                    e.querySelector("b").textContent = U[r][c];
+                    e.classList.toggle("h", hl.has(r * N + c));
+                    e.classList.toggle("s", cur.r === r && cur.c === c);
+                    e.classList.toggle("x", chk && U[r][c] && U[r][c] !== L[r][c]);
+                }
+            }
+
+            for (const w of W) {
+                const isDone = w.cells.every(x => U[x[0]][x[1]] === L[x[0]][x[1]]);
+                if (w.li) {
+                    w.li.classList.toggle("on", w === act);
+                    w.li.classList.toggle("d", isDone);
+                    const pill = w.li.querySelector(".len-pill");
+                    if (pill) pill.textContent = isDone ? "✓" : w.w.length;
+                }
+            }
+
+            $("cur").textContent = `${act.n}. ${act.cl} (${act.w.length} huruf)`;
+            $("dirToggleBtn").textContent = act.d ? 'Menurun ↓' : 'Mendatar →';
+
+            const pct = tot ? Math.round((ok / tot) * 100) : 0;
+            $("progressFill").style.width = `${pct}%`;
+            $("st").textContent = ok === tot
+                ? `Tuntas! ${W.length} kata selesai`
+                : `${W.length} soal • ${ok}/${tot} kotak benar (${pct}%)`;
+
+            if (ok === tot && tot > 0 && !hasShownVictory) {
+                hasShownVictory = true;
+                $("vicTime").textContent = formatTime(elapsedSeconds);
+                $("vicWords").textContent = `${W.length} Kata`;
+                $("victoryModal").classList.remove("hidden");
+            }
+        }
+
+        function typ(ch) {
+            U[cur.r][cur.c] = ch;
+            const i = act.cells.findIndex(x => x[0] === cur.r && x[1] === cur.c);
+            if (i < act.cells.length - 1) {
+                const n = act.cells[i + 1];
+                cur = { r: n[0], c: n[1] };
+                scrollCellIntoView(cur.r, cur.c);
+            }
+            draw();
+        }
+
+        function handleBackspace() {
+            if (U[cur.r][cur.c]) {
+                U[cur.r][cur.c] = "";
+                draw();
+            } else {
+                const i = act.cells.findIndex(x => x[0] === cur.r && x[1] === cur.c);
+                if (i > 0) {
+                    const n = act.cells[i - 1];
+                    cur = { r: n[0], c: n[1] };
+                    U[cur.r][cur.c] = "";
+                    scrollCellIntoView(cur.r, cur.c);
+                    draw();
+                }
+            }
+        }
+
+        function mv(dr, dc) {
+            let r = cur.r + dr, c = cur.c + dc;
+            while (r >= 0 && c >= 0 && r < N && c < N) {
+                if (L[r][c]) {
+                    dir = dr ? 1 : 0;
+                    sel(r, c, 0, false, true);
+                    return;
+                }
+                r += dr;
+                c += dc;
+            }
+        }
+
+        // Physical Keyboard Listeners
+        const k = $("k");
+        function handleKeyInput(e) {
+            const m = {
+                ArrowUp: [-1, 0],
+                ArrowDown: [1, 0],
+                ArrowLeft: [0, -1],
+                ArrowRight: [0, 1]
+            }[e.key];
+
+            if (m) {
+                e.preventDefault();
+                mv(...m);
+            } else if (e.key === "Backspace" || e.key === "Delete") {
+                e.preventDefault();
+                handleBackspace();
+            } else if (e.key === "Tab" || e.key === " ") {
+                e.preventDefault();
+                sel(cur.r, cur.c, 1);
+            } else if (e.key === "Enter") {
+                e.preventDefault();
+                stepClue(e.shiftKey ? -1 : 1);
+            } else if (/^[a-zA-Z]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) {
+                e.preventDefault();
+                typ(e.key.toUpperCase());
+            }
+        }
+
+        k.addEventListener("keydown", handleKeyInput);
+        document.addEventListener("keydown", e => {
+            if (document.activeElement === k) return;
+            if (!$("victoryModal").classList.contains("hidden")) return;
+            handleKeyInput(e);
+        });
+
+        k.addEventListener("input", () => {
+            const v = k.value.replace(/[^a-zA-Z]/g, "");
+            k.value = "";
+            if (v) typ(v.slice(-1).toUpperCase());
+        });
+
+        // Build Tactile On-Screen QWERTY Keyboard
+        (function initVirtualKeyboard() {
+            const layout = [
+                ['Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P'],
+                ['A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L'],
+                ['ARAH', 'Z', 'X', 'C', 'V', 'B', 'N', 'M', '⌫']
+            ];
+            const container = $("kbdRows");
+            layout.forEach(rowKeys => {
+                const rowEl = document.createElement("div");
+                rowEl.className = "kbd-row";
+                rowKeys.forEach(keyLabel => {
+                    const btn = document.createElement("button");
+                    btn.type = "button";
+                    btn.className = "vkey" + (keyLabel.length > 1 || keyLabel === '⌫' ? " wide" : "");
+                    btn.textContent = keyLabel;
+                    btn.onclick = e => {
+                        e.preventDefault();
+                        if (keyLabel === '⌫') {
+                            handleBackspace();
+                        } else if (keyLabel === 'ARAH') {
+                            sel(cur.r, cur.c, 1, true);
+                        } else {
+                            typ(keyLabel);
+                        }
+                    };
+                    rowEl.appendChild(btn);
+                });
+                container.appendChild(rowEl);
+            });
+
+            $("toggleKbdBtn").onclick = () => {
+                const drawer = $("kbdDrawer");
+                const collapsed = drawer.classList.toggle("collapsed");
+                $("toggleKbdBtn").textContent = collapsed ? "Tampilkan" : "Sembunyikan";
+            };
+        })();
+
+        // Action & Navigation Button Bindings
+        $("nb").onclick = build;
+        $("cb").onclick = () => {
+            chk = !chk;
+            $("cb").classList.toggle("active-toggle", chk);
+            draw();
+        };
+        $("hb").onclick = () => {
+            U[cur.r][cur.c] = L[cur.r][cur.c];
+            draw();
+        };
+        $("rb").onclick = () => {
+            U = L.map(r => r.slice());
+            draw();
+        };
+
+        $("prevClueBtn").onclick = () => stepClue(-1);
+        $("nextClueBtn").onclick = () => stepClue(1);
+        $("dirToggleBtn").onclick = () => sel(cur.r, cur.c, 1);
+
+        $("closeVicBtn").onclick = () => $("victoryModal").classList.add("hidden");
+        $("newVicBtn").onclick = build;
+
+        build();
+    </script>
+</body>
+</html>
