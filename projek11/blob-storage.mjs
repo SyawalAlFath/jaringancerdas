@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { del, put } from '@vercel/blob';
+import { del, list, put } from '@vercel/blob';
 
 let input = '';
 for await (const chunk of process.stdin) {
@@ -21,6 +21,18 @@ try {
   } else if (payload.action === 'delete') {
     await del(payload.url);
     process.stdout.write(JSON.stringify({ deleted: true }));
+  } else if (payload.action === 'list') {
+    const blobs = [];
+    let cursor;
+    let page;
+    do {
+      page = await list({ prefix: payload.prefix, limit: 1000, ...(cursor ? { cursor } : {}) });
+      blobs.push(...page.blobs);
+      cursor = page.cursor;
+    } while (page.hasMore && cursor);
+    process.stdout.write(JSON.stringify({
+      blobs: blobs.map(({ pathname, url, size, uploadedAt }) => ({ pathname, url, size, uploadedAt })),
+    }));
   } else {
     throw new Error('Unknown storage action');
   }

@@ -52,7 +52,12 @@ function store_media_to_storage(
     string $localDirectory
 ): string {
     $extension = strtolower(pathinfo($originalName, PATHINFO_EXTENSION));
-    $storedName = bin2hex(random_bytes(16)) . ($extension === '' ? '' : '.' . $extension);
+    $safeName = preg_replace('/[^a-zA-Z0-9._-]+/', '-', pathinfo(basename(str_replace('\\', '/', $originalName)), PATHINFO_FILENAME));
+    $safeName = trim((string) $safeName, '.-_');
+    if ($safeName === '') {
+        $safeName = 'file';
+    }
+    $storedName = bin2hex(random_bytes(8)) . '-' . $safeName . ($extension === '' ? '' : '.' . $extension);
 
     if (uses_vercel_blob()) {
         $result = call_blob_helper([
@@ -92,8 +97,8 @@ function delete_stored_media(?string $storedPath, string $localDirectory): void
                 try {
                     call_blob_helper(['action' => 'delete', 'url' => $storedPath]);
                 } catch (Throwable $exception) {
-                    // The database operation has already succeeded; a failed cloud cleanup
-                    // must not make the user think the record was restored.
+                    // The file operation has already succeeded; cleanup failures are logged
+                    // without reporting that the completed action failed.
                     error_log('Stored media cleanup failed: ' . $exception->getMessage());
                 }
             }
@@ -111,6 +116,78 @@ function delete_stored_media(?string $storedPath, string $localDirectory): void
             }
         }
     }
+}
+
+/** @return list<array{path:string,url:string,name:string,size:int,uploaded_at:string,extension:string}> */
+function list_stored_media(string $blobPrefix, string $localDirectory): array
+{
+    $items = [];
+
+    if (uses_vercel_blob()) {
+        $result = call_blob_helper(['action' => 'list', 'prefix' => trim($blobPrefix, '/') . '/']);
+        foreach (($result['blobs'] ?? []) as $blob) {
+            if (!is_array($blob) || !is_string($blob['pathname'] ?? null) || !is_string($blob['url'] ?? null)) {
+                continue;
+            }
+
+            $storedName = basename($blob['pathname']);
+            $name = preg_replace('/^[a-f0-9]{16}-/', '', $storedName) ?: $storedName;
+            $items[] = [
+                'path' => $blob['url'],
+                'url' => $blob['url'],
+                'name' => $name,
+                'size' => (int) ($blob['size'] ?? 0),
+                'uploaded_at' => (string) ($blob['uploadedAt'] ?? ''),
+                'extension' => strtolower(pathinfo($name, PATHINFO_EXTENSION)),
+            ];
+        }
+    } elseif (is_dir($localDirectory)) {
+        foreach (new DirectoryIterator($localDirectory) as $file) {
+            if (!$file->isFile() || str_starts_with($file->getFilename(), '.')) {
+                continue;
+            }
+
+            $name = $file->getFilename();
+            $name = preg_replace('/^[a-f0-9]{16}-/', '', $name) ?: $name;
+            $storedPath = 'uploads/' . $file->getFilename();
+            $items[] = [
+                'path' => $storedPath,
+                'url' => public_media_url($storedPath),
+                'name' => $name,
+                'size' => $file->getSize(),
+                'uploaded_at' => date(DATE_ATOM, $file->getMTime()),
+                'extension' => strtolower(pathinfo($name, PATHINFO_EXTENSION)),
+            ];
+        }
+    }
+
+    usort($items, static fn (array $a, array $b): int => strcmp($b['uploaded_at'], $a['uploaded_at']));
+    return $items;
+}
+
+function is_managed_media_path(?string $storedPath, string $blobPrefix, string $localDirectory): bool
+{
+    if (!is_string($storedPath) || $storedPath === '') {
+        return false;
+    }
+
+    if (filter_var($storedPath, FILTER_VALIDATE_URL)) {
+        $parts = parse_url($storedPath);
+        $host = strtolower((string) ($parts['host'] ?? ''));
+        $path = rawurldecode((string) ($parts['path'] ?? ''));
+        return uses_vercel_blob()
+            && ($parts['scheme'] ?? '') === 'https'
+            && preg_match('/^[a-z0-9-]+\.public\.blob\.vercel-storage\.com$/', $host) === 1
+            && str_starts_with($path, '/' . trim($blobPrefix, '/') . '/');
+    }
+
+    $normalized = str_replace('\\', '/', $storedPath);
+    if (!str_starts_with($normalized, 'uploads/')) {
+        return false;
+    }
+
+    $filePath = $localDirectory . DIRECTORY_SEPARATOR . basename($normalized);
+    return is_file($filePath);
 }
 
 function public_media_url(string $storedPath): string

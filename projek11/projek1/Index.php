@@ -3,7 +3,6 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../security.php';
 require_once __DIR__ . '/../storage.php';
-require __DIR__ . '/koneksi.php';
 
 const PROJECT1_UPLOAD_DIRECTORY = __DIR__ . '/uploads';
 
@@ -27,52 +26,46 @@ function project1_escape(string $value): string
     return htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 
-function project1_uploaded_file(array $file, array $allowedTypes, int $maxFileSize): array
+function project1_store_upload(array $file, array $allowedTypes, int $maxFileSize): string
 {
     if (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
-        throw new RuntimeException('Pilih berkas yang valid untuk diunggah.');
+        throw new RuntimeException('Pilih file yang valid untuk diunggah.');
     }
     if ((int) ($file['size'] ?? 0) > $maxFileSize) {
-        throw new RuntimeException('Ukuran berkas maksimal ' . (uses_vercel_blob() ? '4 MB' : '5 MB') . '.');
+        throw new RuntimeException('Ukuran file maksimal ' . (uses_vercel_blob() ? '4 MB' : '5 MB') . '.');
     }
 
     $originalName = basename((string) ($file['name'] ?? ''));
     $extension = strtolower(pathinfo($originalName, PATHINFO_EXTENSION));
     if (!isset($allowedTypes[$extension])) {
-        throw new RuntimeException('Gunakan gambar JPG, PNG, GIF, WEBP atau audio MP3, WAV, OGG.');
+        throw new RuntimeException('Format yang didukung: JPG, PNG, GIF, WEBP, MP3, WAV, atau OGG.');
     }
     if (!is_uploaded_file((string) ($file['tmp_name'] ?? ''))) {
-        throw new RuntimeException('Berkas unggahan tidak valid. Silakan coba lagi.');
+        throw new RuntimeException('File unggahan tidak valid. Silakan coba lagi.');
     }
 
     $finfo = new finfo(FILEINFO_MIME_TYPE);
     $mimeType = $finfo->file((string) $file['tmp_name']);
     if (!is_string($mimeType) || !in_array($mimeType, $allowedTypes[$extension], true)) {
-        throw new RuntimeException('Isi berkas tidak cocok dengan format yang dipilih.');
+        throw new RuntimeException('Isi file tidak cocok dengan format yang dipilih.');
     }
 
-    $storedPath = store_media_to_storage(
+    return store_media_to_storage(
         (string) $file['tmp_name'],
         $originalName,
         $mimeType,
         'projek1',
         PROJECT1_UPLOAD_DIRECTORY
     );
-
-    return [
-        'path' => $storedPath,
-        'extension' => $extension,
-        'size' => (int) $file['size'],
-    ];
 }
 
 if (isset($_GET['notice'])) {
-    $notices = [
-        'created' => 'Aset berhasil diunggah.',
-        'updated' => 'Aset berhasil diperbarui.',
-        'deleted' => 'Aset berhasil dihapus.',
+    $messages = [
+        'created' => 'File berhasil diunggah.',
+        'updated' => 'File berhasil diganti.',
+        'deleted' => 'File berhasil dihapus.',
     ];
-    $message = $notices[(string) $_GET['notice']] ?? '';
+    $message = $messages[(string) $_GET['notice']] ?? '';
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -81,280 +74,136 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             throw new RuntimeException('Formulir kedaluwarsa. Muat ulang halaman lalu coba lagi.');
         }
 
-        $action = (string) ($_POST['action'] ?? 'create');
-        $title = trim((string) ($_POST['title'] ?? ''));
-        if ($title === '' || mb_strlen($title, 'UTF-8') > 255) {
-            throw new RuntimeException('Judul wajib diisi, maksimal 255 karakter.');
-        }
-
+        $action = (string) ($_POST['action'] ?? '');
         if ($action === 'create') {
-            $uploaded = project1_uploaded_file($_FILES['media_file'] ?? [], $allowedTypes, $maxFileSize);
-            try {
-                $statement = $pdo->prepare('INSERT INTO assets (title, file_name, file_type, file_size) VALUES (?, ?, ?, ?)');
-                $statement->execute([$title, $uploaded['path'], $uploaded['extension'], $uploaded['size']]);
-            } catch (Throwable $exception) {
-                delete_stored_media($uploaded['path'], PROJECT1_UPLOAD_DIRECTORY);
-                throw $exception;
-            }
+            project1_store_upload($_FILES['media_file'] ?? [], $allowedTypes, $maxFileSize);
             header('Location: Index.php?notice=created');
             exit;
         }
 
-        $id = filter_input(INPUT_POST, 'id', FILTER_VALIDATE_INT);
-        if (!$id) {
-            throw new RuntimeException('Aset yang dipilih tidak valid.');
-        }
-        $find = $pdo->prepare('SELECT * FROM assets WHERE id = ?');
-        $find->execute([$id]);
-        $existing = $find->fetch(PDO::FETCH_ASSOC);
-        if (!$existing) {
-            throw new RuntimeException('Aset yang dipilih tidak ditemukan.');
+        $oldPath = (string) ($_POST['file_path'] ?? '');
+        if (!is_managed_media_path($oldPath, 'projek1', PROJECT1_UPLOAD_DIRECTORY)) {
+            throw new RuntimeException('File yang dipilih tidak ditemukan di galeri ini.');
         }
 
         if ($action === 'update') {
-            $file = $_FILES['media_file'] ?? [];
-            if (($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
-                $statement = $pdo->prepare('UPDATE assets SET title = ? WHERE id = ?');
-                $statement->execute([$title, $id]);
-            } else {
-                $uploaded = project1_uploaded_file($file, $allowedTypes, $maxFileSize);
-                try {
-                    $statement = $pdo->prepare('UPDATE assets SET title = ?, file_name = ?, file_type = ?, file_size = ? WHERE id = ?');
-                    $statement->execute([$title, $uploaded['path'], $uploaded['extension'], $uploaded['size'], $id]);
-                } catch (Throwable $exception) {
-                    delete_stored_media($uploaded['path'], PROJECT1_UPLOAD_DIRECTORY);
-                    throw $exception;
-                }
-                delete_stored_media((string) $existing['file_name'], PROJECT1_UPLOAD_DIRECTORY);
-            }
+            project1_store_upload($_FILES['media_file'] ?? [], $allowedTypes, $maxFileSize);
+            delete_stored_media($oldPath, PROJECT1_UPLOAD_DIRECTORY);
             header('Location: Index.php?notice=updated');
             exit;
         }
 
         if ($action === 'delete') {
-            $statement = $pdo->prepare('DELETE FROM assets WHERE id = ?');
-            $statement->execute([$id]);
-            delete_stored_media((string) $existing['file_name'], PROJECT1_UPLOAD_DIRECTORY);
+            delete_stored_media($oldPath, PROJECT1_UPLOAD_DIRECTORY);
             header('Location: Index.php?notice=deleted');
             exit;
         }
 
         throw new RuntimeException('Aksi tidak dikenal.');
-    } catch (RuntimeException $exception) {
-        $message = $exception->getMessage();
-        $messageType = 'error';
     } catch (Throwable $exception) {
-        error_log('Project 1 update failed: ' . $exception->getMessage());
-        $message = 'Perubahan gagal disimpan. Pastikan database online sudah menyiapkan tabel assets.';
+        $message = $exception instanceof RuntimeException
+            ? $exception->getMessage()
+            : 'File gagal diproses. Periksa koneksi penyimpanan lalu coba lagi.';
         $messageType = 'error';
+        error_log('Project 1 file operation failed: ' . $exception->getMessage());
     }
 }
 
-$editId = filter_input(INPUT_GET, 'edit', FILTER_VALIDATE_INT);
-$editing = null;
-if ($editId) {
-    $find = $pdo->prepare('SELECT * FROM assets WHERE id = ?');
-    $find->execute([$editId]);
-    $editing = $find->fetch(PDO::FETCH_ASSOC) ?: null;
+$items = [];
+$storageError = '';
+try {
+    $items = list_stored_media('projek1', PROJECT1_UPLOAD_DIRECTORY);
+} catch (Throwable $exception) {
+    $storageError = $exception->getMessage();
+    error_log('Project 1 file listing failed: ' . $exception->getMessage());
 }
-$assets = $pdo->query('SELECT * FROM assets ORDER BY upload_date DESC, id DESC')->fetchAll(PDO::FETCH_ASSOC);
 $csrfToken = create_csrf_token();
 ?>
-
-<!DOCTYPE html>
+<!doctype html>
 <html lang="id">
 <head>
-<meta charset="UTF-8">
-<title>Manajemen Aset Multimedia</title>
-
-<style>
-body{
-    font-family: Arial, sans-serif;
-    margin:30px;
-    background:#f4f4f9;
-}
-
-.container{
-    max-width:800px;
-    margin:auto;
-    background:white;
-    padding:20px;
-    border-radius:8px;
-    box-shadow:0 0 10px rgba(0,0,0,0.1);
-}
-
-.form-group{
-    margin-bottom:15px;
-}
-
-label{
-    display:block;
-    margin-bottom:5px;
-    font-weight:bold;
-}
-
-input[type="text"],
-input[type="file"]{
-    width:100%;
-    padding:8px;
-    box-sizing:border-box;
-}
-
-button{
-    background:#007BFF;
-    color:white;
-    border:none;
-    padding:10px 15px;
-    cursor:pointer;
-    border-radius:4px;
-}
-
-button:hover{
-    background:#0056b3;
-}
-
-table{
-    width:100%;
-    border-collapse:collapse;
-    margin-top:20px;
-}
-
-th,
-td{
-    border:1px solid #ddd;
-    padding:10px;
-    text-align:left;
-}
-
-th{
-    background:#007BFF;
-    color:white;
-}
-
-img.preview{
-    width:60px;
-    height:60px;
-    object-fit:cover;
-    border-radius:4px;
-}
-</style>
-
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Aset Multimedia — Proyek 1</title>
+    <style>
+        :root{color-scheme:light;--ink:#20334b;--muted:#718096;--blue:#315a7d;--cream:#f7f3ea;--paper:#fffdf8;--line:#e7e1d5;--orange:#c7814a}
+        *{box-sizing:border-box}body{margin:0;background:var(--cream);color:var(--ink);font:16px/1.55 "Segoe UI",Arial,sans-serif}
+        main{width:min(1060px,calc(100% - 36px));margin:42px auto 72px}.topline{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line);padding-bottom:18px;margin-bottom:40px;color:var(--muted);font-size:14px}
+        a{color:var(--blue)}.eyebrow{color:var(--orange);font-size:12px;font-weight:700;letter-spacing:2px;text-transform:uppercase}h1{margin:8px 0;font:700 clamp(32px,5vw,48px)/1.1 Georgia,serif;color:var(--ink)}.intro{max-width:650px;color:var(--muted);margin:0 0 28px}
+        .layout{display:grid;grid-template-columns:300px 1fr;gap:22px;align-items:start}.panel{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:22px;box-shadow:0 16px 40px #27384c0b}.panel h2{font:700 20px Georgia,serif;margin:0 0 18px}.upload-form{display:grid;gap:12px}.upload-form input[type=file]{width:100%;padding:13px;background:#fff;border:1px dashed #cfc7b9;border-radius:10px}.hint{font-size:12px;color:var(--muted);margin:0}
+        button{font:600 14px "Segoe UI",Arial,sans-serif;cursor:pointer;border:0;border-radius:9px;padding:11px 15px}.primary{background:var(--blue);color:white}.danger{background:#f8e7e3;color:#994c42}.replace{background:#edf2f5;color:var(--blue)}.notice{padding:13px 16px;border-radius:10px;margin:0 0 18px;background:#eef5ef;color:#326244;border:1px solid #d6e7d8}.notice.error,.notice.warning{background:#fff1e9;color:#8a4f35;border-color:#efd4c1}
+        .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:15px}.file-card{min-width:0;overflow:hidden;border:1px solid var(--line);border-radius:13px;background:white}.preview{height:170px;background:#e8edf0;display:grid;place-items:center;overflow:hidden}.preview img{width:100%;height:100%;object-fit:cover}.preview audio{width:90%}.file-icon{font-size:48px;color:#718096}.file-body{padding:13px}.file-name{font-weight:700;overflow-wrap:anywhere;margin:0 0 5px}.meta{color:var(--muted);font-size:12px;margin:0 0 12px}.actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.actions form{margin:0}.replace-form{display:flex;gap:5px;align-items:center;flex-wrap:wrap}.replace-form input{max-width:145px;font-size:12px}.empty{padding:38px;text-align:center;color:var(--muted);border:1px dashed #d9d2c6;border-radius:12px;background:#fffdf8}
+        @media(max-width:760px){main{margin-top:24px}.layout{grid-template-columns:1fr}.topline{margin-bottom:26px}.panel{padding:18px}}
+    </style>
 </head>
 <body>
+<main>
+    <div class="topline"><a href="../index.php">← Kembali ke galeri proyek</a><span>PROYEK 1</span></div>
+    <p class="eyebrow">Manajemen file multimedia</p>
+    <h1>Aset Multimedia</h1>
+    <p class="intro">Unggah, lihat, ganti, atau hapus file gambar dan audio. File online disimpan di Vercel Blob; tidak memakai database.</p>
 
-<div class="container">
+    <?php if ($message !== ''): ?><div class="notice <?= $messageType === 'error' ? 'error' : '' ?>" role="status"><?= project1_escape($message) ?></div><?php endif; ?>
+    <?php if ($storageError !== ''): ?><div class="notice warning" role="alert"><strong>Penyimpanan belum tersambung.</strong> Hubungkan Blob Store ke proyek Vercel lalu deploy ulang. Detail: <?= project1_escape($storageError) ?></div><?php endif; ?>
 
-<h2><?= $editing ? 'Edit Aset Multimedia' : 'Upload Aset Game & Web Multimedia' ?></h2>
+    <div class="layout">
+        <section class="panel">
+            <h2>Tambah file</h2>
+            <form class="upload-form" method="post" enctype="multipart/form-data">
+                <input type="hidden" name="csrf_token" value="<?= project1_escape($csrfToken) ?>">
+                <input type="hidden" name="action" value="create">
+                <label for="media_file">Pilih gambar atau audio</label>
+                <input id="media_file" type="file" name="media_file" accept=".jpg,.jpeg,.png,.gif,.webp,.mp3,.wav,.ogg" required>
+                <p class="hint">Maksimal <?= project1_escape($maxFileSizeLabel) ?> per file.</p>
+                <button class="primary" type="submit">Unggah file</button>
+            </form>
+        </section>
 
-<?php if ($message !== ''): ?>
-    <p role="status" style="color:<?= $messageType === 'error' ? '#b42318' : '#16803c' ?>;"><?= project1_escape($message) ?></p>
-<?php endif; ?>
-
-<form action="" method="POST" enctype="multipart/form-data">
-    <input type="hidden" name="csrf_token" value="<?= project1_escape($csrfToken) ?>">
-    <input type="hidden" name="action" value="<?= $editing ? 'update' : 'create' ?>">
-    <?php if ($editing): ?><input type="hidden" name="id" value="<?= (int) $editing['id'] ?>"><?php endif; ?>
-
-    <div class="form-group">
-        <label>Judul / Nama Aset:</label>
-        <input
-            type="text"
-            name="title"
-            required
-            maxlength="255"
-            value="<?= project1_escape((string) ($editing['title'] ?? '')) ?>"
-            placeholder="Contoh: Background Musik / Karakter Sprite">
-    </div>
-
-    <div class="form-group">
-        <label>Pilih File (Gambar/Audio)<?= $editing ? ' — opsional jika hanya mengubah judul' : '' ?>:</label>
-        <input
-            type="file"
-            name="media_file"
-            accept=".jpg,.jpeg,.png,.gif,.webp,.mp3,.wav,.ogg"
-            <?= $editing ? '' : 'required' ?>>
-        <small>Ukuran maksimal <?= project1_escape($maxFileSizeLabel) ?>.</small>
-    </div>
-
-    <button type="submit">
-        <?= $editing ? 'Simpan Perubahan' : 'Upload Aset' ?>
-    </button>
-    <?php if ($editing): ?> <a href="Index.php">Batal</a><?php endif; ?>
-
-</form>
-
-<hr style="margin:30px 0;">
-
-<h3>Daftar Aset Tersimpan di Server</h3>
-
-<table>
-
-    <thead>
-    <tr>
-        <th>No</th>
-        <th>Preview / Media</th>
-        <th>Judul</th>
-        <th>Tipe</th>
-        <th>Ukuran</th>
-        <th>Aksi</th>
-    </tr>
-    </thead>
-
-    <tbody>
-
-    <?php if (empty($assets)): ?>
-
-        <tr>
-            <td colspan="6" style="text-align:center;">
-                Belum ada aset yang diunggah.
-            </td>
-        </tr>
-
-    <?php else: ?>
-
-        <?php $no = 1; foreach ($assets as $asset): ?>
-
-        <tr>
-
-            <td><?= $no++; ?></td>
-
-            <td>
-
-            <?php
-            $ext = strtolower((string) $asset['file_type']);
-            $filePath = public_media_url((string) $asset['file_name']);
-            if (in_array($ext, ['jpg', 'jpeg', 'png', 'gif', 'webp'], true)):
-            ?>
-                <img src="<?= project1_escape($filePath) ?>" class="preview" alt="<?= project1_escape((string) $asset['title']) ?>" loading="lazy">
-            <?php elseif (in_array($ext, ['mp3', 'wav', 'ogg'], true)): ?>
-                <audio controls style="width:150px;"><source src="<?= project1_escape($filePath) ?>" type="audio/<?= project1_escape($ext) ?>"></audio>
+        <section class="panel">
+            <h2>Daftar file <span style="color:var(--muted);font:400 14px 'Segoe UI',Arial,sans-serif">(<?= count($items) ?>)</span></h2>
+            <?php if (!$items): ?>
+                <div class="empty">Belum ada file. Pilih file di panel sebelah untuk mulai.</div>
+            <?php else: ?>
+                <div class="grid">
+                    <?php foreach ($items as $item):
+                        $extension = $item['extension'];
+                        $category = in_array($extension, ['jpg','jpeg','png','gif','webp'], true) ? 'image' : 'audio';
+                        $mediaUrl = public_media_url($item['path']);
+                    ?>
+                        <article class="file-card">
+                            <div class="preview">
+                                <?php if ($category === 'image'): ?>
+                                    <img src="<?= project1_escape($mediaUrl) ?>" alt="<?= project1_escape($item['name']) ?>" loading="lazy">
+                                <?php else: ?>
+                                    <audio controls preload="metadata"><source src="<?= project1_escape($mediaUrl) ?>"></audio>
+                                <?php endif; ?>
+                            </div>
+                            <div class="file-body">
+                                <p class="file-name"><?= project1_escape($item['name']) ?></p>
+                                <p class="meta"><?= number_format($item['size'] / 1024, 1) ?> KB · <?= project1_escape(strtoupper($extension)) ?></p>
+                                <div class="actions">
+                                    <a href="<?= project1_escape($mediaUrl) ?>" target="_blank" rel="noopener">Buka</a>
+                                    <form method="post" onsubmit="return confirm('Hapus file ini?')">
+                                        <input type="hidden" name="csrf_token" value="<?= project1_escape($csrfToken) ?>">
+                                        <input type="hidden" name="action" value="delete">
+                                        <input type="hidden" name="file_path" value="<?= project1_escape($item['path']) ?>">
+                                        <button class="danger" type="submit">Hapus</button>
+                                    </form>
+                                </div>
+                                <form class="replace-form" method="post" enctype="multipart/form-data">
+                                    <input type="hidden" name="csrf_token" value="<?= project1_escape($csrfToken) ?>">
+                                    <input type="hidden" name="action" value="update">
+                                    <input type="hidden" name="file_path" value="<?= project1_escape($item['path']) ?>">
+                                    <input type="file" name="media_file" accept=".jpg,.jpeg,.png,.gif,.webp,.mp3,.wav,.ogg" required aria-label="Pilih file pengganti">
+                                    <button class="replace" type="submit">Ganti</button>
+                                </form>
+                            </div>
+                        </article>
+                    <?php endforeach; ?>
+                </div>
             <?php endif; ?>
-
-            </td>
-            <td><?= project1_escape((string) $asset['title']) ?></td>
-            <td><?= project1_escape(strtoupper((string) $asset['file_type'])) ?></td>
-            <td>
-                <?= number_format((float) $asset['file_size'] / 1024, 2); ?>
-                KB
-            </td>
-            <td>
-                <a href="<?= project1_escape($filePath) ?>" target="_blank" rel="noopener noreferrer">
-                    Buka File
-                </a>
-                 <br><br>
-                <a href="Index.php?edit=<?= (int) $asset['id'] ?>">Edit</a>
-                <form action="Index.php" method="post" style="display:inline;" onsubmit="return confirm('Yakin ingin menghapus file ini?')">
-                    <input type="hidden" name="csrf_token" value="<?= project1_escape($csrfToken) ?>">
-                    <input type="hidden" name="action" value="delete">
-                    <input type="hidden" name="id" value="<?= (int) $asset['id'] ?>">
-                    <button type="submit" style="background:#b42318;">Hapus</button>
-                </form>
-            </td>
-        </tr>
-        <?php endforeach; ?>
-    <?php endif; ?>
-    </tbody>
-</table>
-</div>
+        </section>
+    </div>
+</main>
 </body>
 </html>

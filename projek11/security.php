@@ -3,14 +3,12 @@ declare(strict_types=1);
 
 function app_signing_secret(): string
 {
-    foreach (['APP_SECRET', 'DB_PASS', 'TIDB_PASSWORD', 'PROJEK11_DB_PASS', 'PROJEK1_DB_PASS'] as $name) {
-        $value = getenv($name);
-        if ($value !== false && $value !== '') {
-            return $value;
-        }
+    $value = getenv('APP_SECRET');
+    if ($value !== false && $value !== '') {
+        return $value;
     }
 
-    return hash('sha256', __FILE__ . PHP_VERSION . php_uname());
+    return hash('sha256', __FILE__ . PHP_VERSION);
 }
 
 function create_csrf_token(): string

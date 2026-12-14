@@ -6,7 +6,7 @@ RUN apk add --no-cache ca-certificates nodejs npm \
     && update-ca-certificates \
     && cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini" \
     && printf '\nupload_max_filesize=4M\npost_max_size=5M\n' >> "$PHP_INI_DIR/php.ini" \
-    && install-php-extensions pdo_mysql mysqli curl mbstring fileinfo
+    && install-php-extensions curl mbstring fileinfo
 
 COPY . /app
 RUN npm install --prefix /app --omit=dev --no-audit --no-fund
